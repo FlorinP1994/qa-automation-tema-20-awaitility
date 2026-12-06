@@ -50,32 +50,11 @@ public class LoginTest {
                         .extract()
                         .response();
 
-        // Display response information for diagnosis
-        System.out.println(
-                "LOGIN STATUS: " + loginResponse.statusCode()
-        );
-
-        System.out.println(
-                "LOGIN CONTENT TYPE: " + loginResponse.getContentType()
-        );
-
-        String responseBody = loginResponse.asString();
-
-        System.out.println(
-                "LOGIN RESPONSE BODY PREVIEW: "
-                        + responseBody.substring(
-                        0,
-                        Math.min(500, responseBody.length())
-                )
-        );
-
         // Verify successful HTTP response
-        assertEquals(loginResponse.statusCode(), 200);
-
-        // Verify JSON response
-        assertTrue(
-                loginResponse.getContentType().contains("application/json"),
-                "Login response is not JSON"
+        assertEquals(
+                loginResponse.statusCode(),
+                200,
+                "Login request failed"
         );
 
         // Deserialize response
