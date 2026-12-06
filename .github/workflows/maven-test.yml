@@ -25,6 +25,9 @@ jobs:
 
       - name: Run Tests with Maven
         run: mvn -B clean test --file pom.xml
+        env:
+          HAPIFY_USER: ${{ secrets.HAPIFY_USER }}
+          HAPIFY_PASS: ${{ secrets.HAPIFY_PASS }}
 
       - name: Upload Test Report
         if: always()
