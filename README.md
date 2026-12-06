@@ -1,4 +1,3 @@
-
 # HapifyMe API Automation Framework
 
 ## Project Overview
@@ -147,7 +146,7 @@ These secrets are passed to the Maven test execution as environment variables.
 
 ### Successful Pipeline Execution
 
-The latest successful GitHub Actions execution is associated with commit `3f12fa1`.
+The latest successful GitHub Actions execution is associated with commit `46e55f2`.
 
 ![GitHub Actions successful pipeline](docs/images/github-actions-success.jpg)
 
@@ -167,4 +166,5 @@ This verifies that the deletion operation is reflected correctly by the API.
 
 GitHub repository:
 
-https://github.com/FlorinP1994/qa-automation-tema-20-awaitility
+
+[https://github.com/FlorinP1994/qa-automation-tema-20-awaitility](https://github.com/FlorinP1994/qa-automation-tema-20-awaitility)
