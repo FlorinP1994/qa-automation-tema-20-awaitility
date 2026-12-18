@@ -148,13 +148,15 @@ Authentication credentials are stored securely in GitHub repository secrets:
 
 These secrets are passed to the Maven test execution as environment variables.
 
-### Successful Pipeline Execution
+### Latest Successful Pipeline Execution
 
-The following screenshot shows an example of a successful GitHub Actions pipeline execution.
+The latest successful GitHub Actions execution is associated with commit `5bc8876` (run #9).
 
-![GitHub Actions successful pipeline](docs/images/github-actions-success.jpg)
+The workflow completed successfully, and all automated tests passed.
 
-The workflow completed successfully and generated the `test-results` artifact containing the Maven test reports.
+![Latest successful GitHub Actions pipeline](docs/images/github-actions-success.jpg)
+
+The workflow also generated the `test-results` artifact containing the Maven test reports.
 
 ## Interesting Test Scenario
 
