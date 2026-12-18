@@ -94,22 +94,26 @@ The project currently includes the following automated tests:
 
 - Reads authentication credentials from environment variables.
 - Sends a login request to the HapifyMe API.
-- Verifies that the response status code is HTTP 200.
-- Verifies that authentication is successful.
-- Checks that an authentication token is returned.
+- Verifies that a successful login returns HTTP 200.
+- Checks that authentication is successful and an authentication token is returned.
+- Verifies that login with an incorrect password is rejected.
+- Checks that an unsuccessful login does not return an authentication token.
 
 ### UserLifecycleTest
 
 Automates the complete user lifecycle:
 
 - Registers a new user with generated test data.
-- Waits for the email confirmation token.
+- Waits for the email confirmation token using Awaitility.
 - Confirms the user account.
 - Logs in with the generated credentials.
 - Retrieves the user profile.
+- Verifies the user's profile information.
 - Updates the profile.
+- Verifies that the updated first name and last name are returned.
 - Deletes the user profile.
 - Verifies that the deleted user can no longer be found.
+- Attempts to clean up the test user if the test fails after obtaining an authentication token.
 
 ## Continuous Integration – GitHub Actions
 
@@ -133,7 +137,7 @@ The workflow performs the following steps:
 2. Sets up Java 21.
 3. Configures Maven dependency caching.
 4. Executes the test suite using Maven.
-5. Uploads the Surefire test reports as a GitHub Actions artifact.
+5. Uploads the Surefire test reports as a GitHub Actions artifact, even if the tests fail.
 
 ### GitHub Secrets
 
@@ -146,7 +150,7 @@ These secrets are passed to the Maven test execution as environment variables.
 
 ### Successful Pipeline Execution
 
-The latest successful GitHub Actions execution is associated with commit `46e55f2`.
+The following screenshot shows an example of a successful GitHub Actions pipeline execution.
 
 ![GitHub Actions successful pipeline](docs/images/github-actions-success.jpg)
 
@@ -156,15 +160,22 @@ The workflow completed successfully and generated the `test-results` artifact co
 
 The `UserLifecycleTest` implements an end-to-end API testing scenario that verifies the complete lifecycle of a user account.
 
-An important part of this test is the final verification after account deletion. The test confirms that attempting to retrieve the deleted user's profile returns an error with the message:
+An interesting behavior was identified during the final verification after account deletion.
 
-`User not found.`
+When attempting to retrieve the deleted user's profile, the API returns:
 
-This verifies that the deletion operation is reflected correctly by the API.
+- **HTTP status code:** `200 OK`
+- **Response status:** `error`
+- **Response message:** `User not found.`
+
+Although the response body correctly indicates that the user no longer exists, the HTTP status code is still 200.
+
+From a REST API design perspective, HTTP 404 Not Found would conventionally be expected when requesting a resource that does not exist.
+
+This test documents the API's actual behavior and verifies that the deleted user's profile is no longer available.
 
 ## Repository
 
 GitHub repository:
-
 
 [https://github.com/FlorinP1994/qa-automation-tema-20-awaitility](https://github.com/FlorinP1994/qa-automation-tema-20-awaitility)

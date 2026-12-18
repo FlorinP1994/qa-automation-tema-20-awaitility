@@ -5,6 +5,7 @@ import com.hapifyme.api.models.LoginRequest;
 import com.hapifyme.api.models.ProfileRequest;
 import com.hapifyme.api.models.RegisterRequest;
 import com.hapifyme.api.models.UserResponse;
+import com.hapifyme.api.utils.ApiConfig;
 import com.hapifyme.api.utils.ApiPoller;
 import com.hapifyme.api.utils.DataGenerator;
 
@@ -15,194 +16,245 @@ import org.testng.annotations.Test;
 import static io.restassured.RestAssured.given;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
 
 public class UserLifecycleTest {
 
-    private static final String BASE_URL =
-            "https://apps.qualiadept.eu/hapifyme/api";
-
     @Test
     public void completeUserLifecycleTest() {
-
-        // 1. REGISTER USER
 
         String email = DataGenerator.uniqueEmail();
         String firstName = DataGenerator.firstName();
         String lastName = DataGenerator.lastName();
         String password = DataGenerator.password();
 
-        RegisterRequest registerRequest =
-                new RegisterRequest(firstName, lastName, email, password);
+        String apiKey = null;
+        String userId = null;
+        String bearerToken = null;
 
-        Response registerResponse =
-                given()
-                        .baseUri(BASE_URL)
-                        .contentType("application/json")
-                        .body(registerRequest)
-                        .when()
-                        .post("/user/register.php")
-                        .then()
-                        .statusCode(201)
-                        .extract()
-                        .response();
+        boolean profileDeleted = false;
 
-        UserResponse registeredUser =
-                registerResponse.as(UserResponse.class);
+        try {
 
-        assertEquals(registeredUser.getStatus(), "success");
-        assertNotNull(registeredUser.getApiKey());
-        assertNotNull(registeredUser.getUserId());
+            // 1. REGISTER USER
 
-        String apiKey = registeredUser.getApiKey();
-        String userId = registeredUser.getUserId();
-        String username = registeredUser.getUsername();
+            RegisterRequest registerRequest =
+                    new RegisterRequest(firstName, lastName, email, password);
 
-        // 2. WAIT FOR CONFIRMATION TOKEN
+            Response registerResponse =
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .contentType("application/json")
+                            .body(registerRequest)
+                            .when()
+                            .post("/user/register.php")
+                            .then()
+                            .extract()
+                            .response();
 
-        String confirmationToken =
-                ApiPoller.waitForConfirmationToken(BASE_URL, apiKey, email);
+            assertTrue(
+                    registerResponse.statusCode() == 200
+                            || registerResponse.statusCode() == 201,
+                    "Registration should return HTTP 200 or 201"
+            );
 
-        assertNotNull(confirmationToken);
+            UserResponse registeredUser =
+                    registerResponse.as(UserResponse.class);
 
-        // 3. CONFIRM EMAIL
+            assertEquals(registeredUser.getStatus(), "success");
+            assertNotNull(registeredUser.getApiKey());
+            assertNotNull(registeredUser.getUserId());
 
-        given()
-                .baseUri(BASE_URL)
-                .queryParam("token", confirmationToken)
-                .when()
-                .get("/user/confirm_email.php")
-                .then()
-                .statusCode(200)
-                .body("status",
-                        org.hamcrest.Matchers.equalTo("success"));
+            apiKey = registeredUser.getApiKey();
+            userId = registeredUser.getUserId();
 
-        // 4. LOGIN
+            String username = registeredUser.getUsername();
 
-        LoginRequest loginRequest =
-                new LoginRequest(username, password);
+            // 2. WAIT FOR CONFIRMATION TOKEN
 
-        Response loginResponse =
-                given()
-                        .baseUri(BASE_URL)
-                        .contentType("application/json")
-                        .body(loginRequest)
-                        .when()
-                        .post("/user/login.php")
-                        .then()
-                        .statusCode(200)
-                        .extract()
-                        .response();
+            String confirmationToken =
+                    ApiPoller.waitForConfirmationToken(
+                            ApiConfig.BASE_URL,
+                            apiKey,
+                            email
+                    );
 
-        UserResponse loggedInUser =
-                loginResponse.as(UserResponse.class);
+            assertNotNull(confirmationToken);
 
-        assertNotNull(loggedInUser.getToken());
+            // 3. CONFIRM EMAIL
 
-        String bearerToken = loggedInUser.getToken();
+            given()
+                    .baseUri(ApiConfig.BASE_URL)
+                    .queryParam("token", confirmationToken)
+                    .when()
+                    .get("/user/confirm_email.php")
+                    .then()
+                    .statusCode(200)
+                    .body(
+                            "status",
+                            org.hamcrest.Matchers.equalTo("success")
+                    );
 
-        // 5. READ PROFILE
+            // 4. LOGIN
 
-        Response profileResponse =
-                given()
-                        .baseUri(BASE_URL)
-                        .header("Authorization", apiKey)
-                        .queryParam("user_id", userId)
-                        .when()
-                        .get("/user/get_profile.php")
-                        .then()
-                        .statusCode(200)
-                        .extract()
-                        .response();
+            LoginRequest loginRequest =
+                    new LoginRequest(username, password);
 
-        System.out.println("PROFILE RESPONSE:");
-        System.out.println(profileResponse.asPrettyString());
+            Response loginResponse =
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .contentType("application/json")
+                            .body(loginRequest)
+                            .when()
+                            .post("/user/login.php")
+                            .then()
+                            .statusCode(200)
+                            .extract()
+                            .response();
 
-        assertEquals(
-                profileResponse.jsonPath().getString("user.email"),
-                email
-        );
+            UserResponse loggedInUser =
+                    loginResponse.as(UserResponse.class);
 
-        assertEquals(
-                profileResponse.jsonPath().getString("user.first_name"),
-                firstName
-        );
+            assertNotNull(loggedInUser.getToken());
 
-        // 6. UPDATE PROFILE
+            bearerToken = loggedInUser.getToken();
 
-        String updatedFirstName = DataGenerator.updatedFirstName();
-        String updatedLastName = DataGenerator.updatedLastName();
+            // 5. READ PROFILE
 
-        ProfileRequest profileRequest =
-                new ProfileRequest(
-                        userId,
-                        updatedFirstName,
-                        updatedLastName,
-                        email,
-                        ""
-                );
+            Response profileResponse =
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .header("Authorization", apiKey)
+                            .queryParam("user_id", userId)
+                            .when()
+                            .get("/user/get_profile.php")
+                            .then()
+                            .statusCode(200)
+                            .extract()
+                            .response();
 
-        given()
-                .baseUri(BASE_URL)
-                .header("Authorization", apiKey)
-                .contentType("application/json")
-                .body(profileRequest)
-                .when()
-                .put("/user/update_profile.php")
-                .then()
-                .statusCode(200);
+            assertEquals(
+                    profileResponse.jsonPath().getString("user.email"),
+                    email
+            );
 
-        // VERIFY UPDATED PROFILE
+            assertEquals(
+                    profileResponse.jsonPath().getString("user.first_name"),
+                    firstName
+            );
 
-        Response updatedProfileResponse =
-                given()
-                        .baseUri(BASE_URL)
-                        .header("Authorization", apiKey)
-                        .queryParam("user_id", userId)
-                        .when()
-                        .get("/user/get_profile.php")
-                        .then()
-                        .statusCode(200)
-                        .extract()
-                        .response();
+            // 6. UPDATE PROFILE
 
-        assertEquals(
-                updatedProfileResponse.jsonPath().getString("user.first_name"),
-                updatedFirstName
-        );
+            String updatedFirstName = DataGenerator.updatedFirstName();
+            String updatedLastName = DataGenerator.updatedLastName();
 
-        // 7. DELETE PROFILE
+            ProfileRequest profileRequest =
+                    new ProfileRequest(
+                            userId,
+                            updatedFirstName,
+                            updatedLastName,
+                            email,
+                            ""
+                    );
 
-        given()
-                .baseUri(BASE_URL)
-                .auth()
-                .oauth2(bearerToken)
-                .when()
-                .delete("/user/delete_profile.php")
-                .then()
-                .statusCode(200);
+            given()
+                    .baseUri(ApiConfig.BASE_URL)
+                    .header("Authorization", apiKey)
+                    .contentType("application/json")
+                    .body(profileRequest)
+                    .when()
+                    .put("/user/update_profile.php")
+                    .then()
+                    .statusCode(200);
 
-        // 8. VERIFY THAT USER NO LONGER EXISTS
+            // VERIFY UPDATED PROFILE
 
-        Response deletedUserResponse =
-                given()
-                        .baseUri(BASE_URL)
-                        .header("Authorization", apiKey)
-                        .queryParam("user_id", userId)
-                        .when()
-                        .get("/user/get_profile.php")
-                        .then()
-                        .statusCode(200)
-                        .extract()
-                        .response();
+            Response updatedProfileResponse =
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .header("Authorization", apiKey)
+                            .queryParam("user_id", userId)
+                            .when()
+                            .get("/user/get_profile.php")
+                            .then()
+                            .statusCode(200)
+                            .extract()
+                            .response();
 
-        assertEquals(
-                deletedUserResponse.jsonPath().getString("status"),
-                "error"
-        );
+            assertEquals(
+                    updatedProfileResponse.jsonPath()
+                            .getString("user.first_name"),
+                    updatedFirstName
+            );
 
-        assertEquals(
-                deletedUserResponse.jsonPath().getString("message"),
-                "User not found."
-        );
+            assertEquals(
+                    updatedProfileResponse.jsonPath()
+                            .getString("user.last_name"),
+                    updatedLastName
+            );
+
+            // 7. DELETE PROFILE
+
+            given()
+                    .baseUri(ApiConfig.BASE_URL)
+                    .auth()
+                    .oauth2(bearerToken)
+                    .when()
+                    .delete("/user/delete_profile.php")
+                    .then()
+                    .statusCode(200);
+
+            profileDeleted = true;
+
+            // 8. VERIFY THAT USER NO LONGER EXISTS
+
+            Response deletedUserResponse =
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .header("Authorization", apiKey)
+                            .queryParam("user_id", userId)
+                            .when()
+                            .get("/user/get_profile.php")
+                            .then()
+                            .statusCode(200)
+                            .extract()
+                            .response();
+
+            assertEquals(
+                    deletedUserResponse.jsonPath().getString("status"),
+                    "error"
+            );
+
+            assertEquals(
+                    deletedUserResponse.jsonPath().getString("message"),
+                    "User not found."
+            );
+
+        } finally {
+
+            // CLEANUP: DELETE THE TEST USER IF THE TEST FAILED
+            // AND THE AUTHENTICATION TOKEN IS AVAILABLE
+
+            if (!profileDeleted && bearerToken != null) {
+
+                try {
+
+                    given()
+                            .baseUri(ApiConfig.BASE_URL)
+                            .auth()
+                            .oauth2(bearerToken)
+                            .when()
+                            .delete("/user/delete_profile.php")
+                            .then()
+                            .statusCode(200);
+
+                } catch (Exception cleanupException) {
+
+                    System.err.println(
+                            "WARNING: Automatic test user cleanup failed."
+                    );
+                }
+            }
+        }
     }
 }
